@@ -4,12 +4,20 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.0'
 serve(async (req) => {
   try {
     const payload = await req.json();
-    console.log("Webhook received:", payload);
+    // Log exactly what PiAPI sends us
+    console.log("WEBHOOK RECEIVED PAYLOAD:", JSON.stringify(payload, null, 2));
 
-    // PiAPI sends { task_id: "...", status: "completed", data: { clips: { "audio_url": "..." } } }
-    if (payload.status === "completed" && payload.data?.clips && payload.data.clips.length > 0) {
-       const taskId = payload.task_id;
-       const audioUrl = payload.data.clips[0].audio_url; 
+    // Handle both possible PiAPI Unified API response structures
+    if (payload.data?.status === "completed") {
+       const taskId = payload.data.task_id;
+       
+       // Try direct audio_url, then try inside the songs array
+       let audioUrl = payload.data?.output?.audio_url;
+       if (!audioUrl && payload.data?.output?.songs && payload.data.output.songs.length > 0) {
+         audioUrl = payload.data.output.songs[0].audio_url;
+       }
+       
+       console.log("EXTRACTED AUDIO URL:", audioUrl);
 
        if (audioUrl) {
           const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''

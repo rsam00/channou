@@ -23,32 +23,38 @@ serve(async (req) => {
       throw new Error('Missing PiAPI Key')
     }
 
-    // Call PiAPI Suno V3.5 endpoint
-    const response = await fetch("https://api.piapi.ai/api/suno/v1/music", {
+    // Call PiAPI Unified API endpoint for Udio
+    const response = await fetch("https://api.piapi.ai/api/v1/task", {
       method: 'POST',
       headers: {
         'x-api-key': piapiKey,
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        model: "suno-v3.5",
+        model: "music-u",
         task_type: "generate_music",
         input: {
-          prompt: lyrics,
-          tags: genre,
-          title: "Custom Song",
-          make_instrumental: false,
-          wait_audio: false
+          lyrics: lyrics,
+          gpt_description_prompt: genre,
+          lyrics_type: "user",
+          seed: -1
         },
-        webhook_config: {
-          endpoint: webhookUrl
+        config: {
+          service_mode: "public",
+          webhook_config: {
+            endpoint: webhookUrl
+          }
         }
       })
     });
 
-    const data = await response.json();
+    const textData = await response.text();
+    console.log("PIAPI RESPONSE STATUS:", response.status);
+    console.log("PIAPI RESPONSE BODY:", textData);
+    const data = JSON.parse(textData);
     
     if (data.code !== 200 || !data.data?.task_id) {
+       console.error("PIAPI REJECTED REQUEST:", data);
        throw new Error(data.message || 'Failed to start PiAPI task');
     }
 
@@ -73,6 +79,7 @@ serve(async (req) => {
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
   } catch (error) {
+    console.error("GENERATE AUDIO ERROR:", error);
     return new Response(
       JSON.stringify({ error: error.message }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 }
